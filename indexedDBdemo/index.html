@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>IndexedDB CRUD Demo</title>
+</head>
+<body>
+
+  <h3>IndexedDB Notes CRUD</h3>
+
+  <button id="init">Init DB</button>
+  <button id="create">Add Note</button>
+  <button id="read">View Notes</button>
+  <button id="update">Update First Note</button>
+
+  <script>
+    let db;
+
+    document.getElementById("init").onclick = openDatabase;
+    document.getElementById("create").onclick = addNote;
+    document.getElementById("read").onclick = viewNotes;
+    document.getElementById("update").onclick = updateNote;
+
+    function openDatabase() {
+      if (db) return;
+
+      const request = indexedDB.open("NotesCRUD_DB", 1);
+
+      request.onupgradeneeded = e => {
+        db = e.target.result;
+
+        if (!db.objectStoreNames.contains("notes")) {
+          db.createObjectStore("notes", {
+            keyPath: "id",
+            autoIncrement: true
+          });
+        }
+
+        console.log("DB schema initialized");
+      };
+
+      request.onsuccess = e => {
+        db = e.target.result;
+        console.log("DB connection established");
+      };
+
+      request.onerror = e => {
+        console.error("DB error:", e.target.error);
+      };
+    }
+
+    function addNote() {
+      if (!db) return console.warn("Init DB first");
+
+      const tx = db.transaction("notes", "readwrite");
+      const store = tx.objectStore("notes");
+
+      store.add({
+        content: "IndexedDB note created",
+        updatedAt: new Date().toISOString()
+      });
+
+      tx.oncomplete = () => console.log("Note added");
+    }
+
+    function viewNotes() {
+      if (!db) return;
+
+      const tx = db.transaction("notes", "readonly");
+      const store = tx.objectStore("notes");
+
+      store.openCursor().onsuccess = e => {
+        const cursor = e.target.result;
+        if (cursor) {
+          console.log(`ID: ${cursor.key}`, cursor.value);
+          cursor.continue();
+        }
+      };
+    }
+
+    function updateNote() {
+      if (!db) return;
+
+      const tx = db.transaction("notes", "readwrite");
+      const store = tx.objectStore("notes");
+
+      const request = store.get(1); // update first note
+
+      request.onsuccess = () => {
+        const note = request.result;
+        if (!note) return console.log("No note found");
+
+        note.content = "Note updated using IndexedDB";
+        note.updatedAt = new Date().toISOString();
+
+        store.put(note);
+        console.log("Note updated");
+      };
+    }
+  </script>
+
+</body>
+</html>

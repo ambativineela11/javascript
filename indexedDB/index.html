@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>IndexedDB Notes Demo</title>
+</head>
+<body>
+
+  <h3>IndexedDB Notes Demo</h3>
+
+  <button id="initDb">Initialize DB</button>
+  <button id="addEntry">Add Note</button>
+  <button id="readEntries">Read Notes</button>
+
+  <script>
+    let database;
+
+    document.getElementById("initDb").onclick = initDatabase;
+    document.getElementById("addEntry").onclick = addNote;
+    document.getElementById("readEntries").onclick = readNotes;
+
+    function initDatabase() {
+      if (database) return;
+
+      const request = indexedDB.open("NotesAppDB", 1);
+
+      request.onupgradeneeded = e => {
+        database = e.target.result;
+
+        if (!database.objectStoreNames.contains("notes")) {
+          database.createObjectStore("notes", {
+            keyPath: "id",
+            autoIncrement: true
+          });
+        }
+
+        console.log("Database schema created");
+      };
+
+      request.onsuccess = e => {
+        database = e.target.result;
+        console.log("Database ready");
+      };
+
+      request.onerror = e => {
+        console.error("DB error:", e.target.error);
+      };
+    }
+
+    function addNote() {
+      if (!database) return console.warn("Initialize DB first");
+
+      const tx = database.transaction("notes", "readwrite");
+      const store = tx.objectStore("notes");
+
+      store.add({
+        message: "Learning IndexedDB by building",
+        createdAt: new Date().toISOString()
+      });
+
+      tx.oncomplete = () => console.log("Note saved");
+    }
+
+    function readNotes() {
+      if (!database) return;
+
+      const tx = database.transaction("notes", "readonly");
+      const store = tx.objectStore("notes");
+
+      store.openCursor().onsuccess = e => {
+        const cursor = e.target.result;
+        if (cursor) {
+          console.log("Note:", cursor.value);
+          cursor.continue();
+        }
+      };
+    }
+  </script>
+</body>
+</html>
